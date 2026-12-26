@@ -73,6 +73,12 @@ done
 [[ -f "$CONFIG" ]] || { echo "ERROR: config not found: $CONFIG" >&2; exit 2; }
 command -v nextflow >/dev/null || { echo "ERROR: 'nextflow' not on PATH" >&2; exit 127; }
 
+# ampliseq 2.14.0's config does not parse under Nextflow 26's stricter parser
+# ("`manifest` is not defined"). The nextflow launcher downloads and uses the
+# version named here, whatever is installed. Override by exporting NXF_VER.
+export NXF_VER="${NXF_VER:-24.10.5}"
+echo "NXF_VER=$NXF_VER"
+
 if [[ -z "$PARAMS_FILE" && -f "$PROJECT_DIR/config/ampliseq_base.yml" ]]; then
     PARAMS_FILE="$PROJECT_DIR/config/ampliseq_base.yml"
 fi

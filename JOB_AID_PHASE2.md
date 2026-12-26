@@ -80,6 +80,10 @@ scripts/03_run_ampliseq.sh --all --continue-on-error
 
 Check V3V4 before starting the rest.
 
+The script runs Nextflow 24.10.5 whatever version is installed, because ampliseq
+2.14.0 fails under Nextflow 26 with `manifest is not defined`. The first run
+downloads it.
+
 ## 6. Compile
 
 ```bash
