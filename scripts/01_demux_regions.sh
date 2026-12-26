@@ -23,6 +23,8 @@
 #   --swap-reads       treat the R2 file as R1 (see --probe)
 #   --probe [N]        dry test on N read pairs (default 100000) of one sample,
 #                      in both orientations, then exit
+#   --probe-sample ID  sample to probe (default: the first one); with several
+#                      sequencing runs, probe one sample from each
 #   --force            overwrite existing per-sample output
 #
 set -euo pipefail
@@ -41,6 +43,7 @@ MIN_OVERLAP=""
 SWAP_READS=0
 PROBE=0
 PROBE_N=100000
+PROBE_SAMPLE=""
 FORCE=0
 
 while [[ $# -gt 0 ]]; do
@@ -54,11 +57,12 @@ while [[ $# -gt 0 ]]; do
         --min-overlap) MIN_OVERLAP="$2"; shift 2 ;;
         --swap-reads)  SWAP_READS=1; shift ;;
         --force)       FORCE=1; shift ;;
+        --probe-sample) PROBE_SAMPLE="$2"; shift 2 ;;
         --probe)
             PROBE=1; shift
             if [[ $# -gt 0 && "$1" =~ ^[0-9]+$ ]]; then PROBE_N="$1"; shift; fi
             ;;
-        -h|--help)     sed -n '2,30p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help)     sed -n '2,29p' "${BASH_SOURCE[0]}"; exit 0 ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -113,7 +117,14 @@ count_pairs() {
 }
 
 if [[ $PROBE -eq 1 ]]; then
-    IFS=$'\t' read -r SID R1 R2 <<< "${PAIRS[0]}"
+    PROBE_ENTRY=""
+    for entry in "${PAIRS[@]}"; do
+        if [[ -z "$PROBE_SAMPLE" || "${entry%%$'\t'*}" == "$PROBE_SAMPLE" ]]; then
+            PROBE_ENTRY="$entry"; break
+        fi
+    done
+    [[ -n "$PROBE_ENTRY" ]] || { echo "ERROR: no sample '$PROBE_SAMPLE' in $INDIR" >&2; exit 2; }
+    IFS=$'\t' read -r SID R1 R2 <<< "$PROBE_ENTRY"
     echo "PROBE: $SID, first $PROBE_N read pairs, both orientations"
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT

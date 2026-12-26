@@ -62,11 +62,19 @@ def main():
     ap.add_argument("--outdir", default=os.path.join(PROJECT, "alpha_beta_diversity"))
     ap.add_argument("--min-depth", type=int, default=1000,
                     help="samples below this many reads are excluded [1000]")
+    ap.add_argument("--group-by", nargs="+", default=[], metavar="COLUMN",
+                    help="extra metadata columns for the beta-diversity group tests, "
+                         "e.g. --group-by Pathogen run")
     args = ap.parse_args()
 
     if not os.path.isfile(args.asv_long):
         sys.exit(f"not found: {args.asv_long}\nRun scripts/04_compile_results.py first.")
     metadata = read_metadata(args.metadata)
+    known = set().union(*(row.keys() for row in metadata.values()))
+    unknown = [c for c in args.group_by if c not in known]
+    if unknown:
+        sys.exit(f"--group-by: not in {args.metadata}: {', '.join(unknown)}")
+    test_columns = GROUP_COLUMNS + [c for c in args.group_by if c not in GROUP_COLUMNS]
     by_region = read_asv_long(args.asv_long)
     if not by_region:
         sys.exit(f"no rows in {args.asv_long}")
@@ -125,7 +133,7 @@ def main():
                               os.path.join(args.outdir, "beta_distance_matrices",
                                            f"{region}_bray_curtis.tsv"))
 
-        for group_col in GROUP_COLUMNS:
+        for group_col in test_columns:
             labels = [metadata.get(s, {}).get(group_col, "") for s in kept_samples]
             group_test_rows.append(permanova_row(region, group_col, labels, dist))
 

@@ -5,6 +5,7 @@ nf-core/ampliseq independently on each, and compiles the results back together.
 
 ```
 scripts/00_check_env.sh         check/install required tools
+scripts/stage_runs.py           several run folders -> fastq_staged/ (Phase 2)
 scripts/01_demux_regions.sh     reads  ->  demux/<REGION>/
 scripts/02_make_samplesheets.py        ->  samplesheets/<REGION>.tsv
 scripts/03_run_ampliseq.sh             ->  results_by_region/<REGION>/
@@ -13,6 +14,7 @@ scripts/run_all.sh                     all four in order
 
 -- optional, local-analyst-side (see Requirements for extra deps) --
 scripts/build_metadata.py       clinical .dta files  ->  config/metadata.tsv
+scripts/build_metadata_phase2.py  Phase 2 clinical file  ->  config/metadata.tsv
 scripts/check_metadata.py       config/metadata.tsv vs samplesheets, pre-flight check
 scripts/05_diversity_analysis.py       compiled/ + metadata  ->  alpha_beta_diversity/
 scripts/06_taxa_barplots.py            compiled/genus_counts_by_region.tsv  ->  taxa_barplots/
@@ -23,6 +25,8 @@ scripts/10_samples_missing_results.py     metadata vs organisms_by_sample/  ->  
 scripts/11_export_by_rank.py           per-region dada2 ASV+tax tables (incl. ITS)  ->  organisms_by_sample/{phylum,family,genus,species}_level.tsv
 scripts/12_rarefaction_plots.py        per-region dada2 ASV+tax tables  ->  alpha_beta_diversity/rarefaction_curves/
 ```
+
+**Phase 2 (three sequencing runs): follow [JOB_AID_PHASE2.md](JOB_AID_PHASE2.md).**
 
 ---
 

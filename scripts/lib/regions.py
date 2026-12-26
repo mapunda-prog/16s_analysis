@@ -135,9 +135,10 @@ def clean_id(raw):
     letters/digits/underscores. Kept identical to make_ampliseq_samplesheet.py so
     IDs stay comparable with the earlier pooled run.
     """
-    s = raw
-    if s.startswith("MLTP-"):
-        s = s[len("MLTP-"):]
+    # Phase 2 adds a phase digit and a region code: MLTP2-DSM-TBT-### -> TBT###.
+    # The region code is only dropped when a site code and number follow it, so
+    # Phase 1 names (MLTP-AIC-126-SW) clean exactly as before.
+    s = re.sub(r"^MLTP\d*[-_](?:[A-Z]{3}[-_](?=[A-Z]{3}[-_]?\d))?", "", raw)
     s = s.replace("-", "")
     s = re.sub(r"[^A-Za-z0-9_]", "_", s)
     if not s or not s[0].isalpha():

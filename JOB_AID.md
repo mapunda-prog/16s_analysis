@@ -1,5 +1,7 @@
 # Job aid — running the per-region 16S/ITS pipeline
 
+> **Phase 2 (three sequencing runs)?** Use [JOB_AID_PHASE2.md](JOB_AID_PHASE2.md).
+
 One page, in order. Full detail and troubleshooting live in [README.md](README.md).
 
 **The flow:** `check env → probe → demux → samplesheets → ampliseq → compile`

@@ -42,6 +42,9 @@ def main():
     ap.add_argument("--layout", choices=["legacy", "standardized"], default="legacy",
                     help="legacy = sampleID/forwardReads/reverseReads (ampliseq "
                          "native), standardized = sample/fastq_1/fastq_2")
+    ap.add_argument("--run-map", default=os.path.join(project, "fastq_staged", "run_map.tsv"),
+                    help="from stage_runs.py; if the file exists, a 'run' column is "
+                         "added so DADA2 fits one error model per sequencing run")
     args = ap.parse_args()
 
     cfg = R.read_regions(args.config)
@@ -52,6 +55,13 @@ def main():
 
     header = (["sampleID", "forwardReads", "reverseReads"]
               if args.layout == "legacy" else ["sample", "fastq_1", "fastq_2"])
+
+    run_of = read_run_map(args.run_map)
+    if run_of:
+        if args.layout != "legacy":
+            sys.exit("ERROR: the run column is only supported with --layout legacy")
+        header.append("run")
+        print(f"run column: from {args.run_map}")
 
     excluded = []
     written = []
@@ -76,7 +86,13 @@ def main():
         with open(sheet, "w") as fh:
             fh.write("\t".join(header) + "\n")
             for sid, r1, r2, _n in keep:
-                fh.write("\t".join([sid, r1, r2]) + "\n")
+                fields = [sid, r1, r2]
+                if run_of:
+                    if sid not in run_of:
+                        sys.exit(f"ERROR: {sid} is in {rdir} but not in {args.run_map}; "
+                                 f"is {demux} from an earlier staging?")
+                    fields.append(run_of[sid])
+                fh.write("\t".join(fields) + "\n")
 
         for sid, n in drop:
             excluded.append((region, sid, n))
@@ -98,6 +114,16 @@ def main():
     print(f"Runnable regions: {', '.join(written) if written else '(none)'}")
     print()
     print("Next: scripts/03_run_ampliseq.sh --all")
+
+
+def read_run_map(path):
+    """dict[sampleID] -> run; empty if there is no map (single-run data)."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path) as fh:
+        header = next(fh).rstrip("\n").split("\t")
+        rows = [dict(zip(header, line.rstrip("\n").split("\t"))) for line in fh]
+    return {r["sampleID"]: r["run"] for r in rows}
 
 
 def count_read_pairs(fastq_gz):

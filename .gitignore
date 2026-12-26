@@ -17,3 +17,13 @@ samplesheets/
 
 # Office lock files
 ~$*
+
+# Staged reads and server-side working directories
+fastq_staged/
+demux/
+work/
+logs/
+singularity/
+.nextflow*
+config/env.sh
+__pycache__/

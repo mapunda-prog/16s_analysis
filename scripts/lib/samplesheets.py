@@ -41,5 +41,5 @@ def read_excluded(samplesheet_dir):
 def is_control(sample_id):
     """Sequencing controls (NTC, positive controls, undetermined reads) are
     expected to have no clinical metadata -- naming varies per run (e.g.
-    PC1NPHL vs PC1Ecoli), so match by prefix rather than a fixed ID list."""
-    return sample_id in ("NTC", "Undetermined") or sample_id.startswith(("PC1", "PC2"))
+    PC1NPHL vs PC1Ecoli, or NTC_RUN01 when several runs each have one), so match by prefix rather than a fixed ID list."""
+    return sample_id.startswith(("NTC", "Undetermined", "PC1", "PC2"))
