@@ -111,6 +111,10 @@ python3 scripts/05_diversity_analysis.py --group-by Pathogen run
 A clear `run` effect in `alpha_beta_diversity/beta_diversity_group_tests.tsv`
 means a batch effect: account for it before interpreting clinical differences.
 
+Watch step 04's output for a line about ASVs "classified only to the order
+Rickettsiales". Those are kept, not dropped, and may be host mitochondrial DNA
+rather than a pathogen -- BLAST the ASV before believing it.
+
 ## 8. Pathogen screen (do this before trusting steps 05-07)
 
 ```bash

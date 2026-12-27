@@ -265,6 +265,15 @@ python3 scripts/04_compile_results.py
 several regions are solid; taxa seen by only one are either that region's genuine
 extra resolution or an artifact, and the column tells you which to check.
 
+Step 04 also reports, without dropping them, any ASVs classified no deeper than
+the order **Rickettsiales**. Mitochondria descend from Rickettsiales, so host
+mitochondrial rRNA classifies there; when SILVA names the family `Mitochondria`
+the filter below catches it, but when it stops at the order it does not. In the
+Phase 2 data exactly one such ASV appeared, and BLAST showed it was human
+mitochondrial 12S -- in a sample from a Rickettsia-PCR-positive patient, where it
+would otherwise have read as corroboration. BLAST any ASV this line reports
+before treating it as a detection.
+
 ASVs classified as Mitochondria or Chloroplast (host/plant DNA) are excluded
 from every table here, mirroring ampliseq's own `--exclude_taxa` default --
 this matters most for blood specimens, where host mtDNA can otherwise

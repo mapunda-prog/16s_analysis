@@ -22,6 +22,27 @@ def is_host_contaminant(lineage_full):
     return any(term in val.lower() for val in lineage_full for term in HOST_CONTAMINANT_TERMS)
 
 
+def is_unresolved_rickettsiales(lineage_full):
+    """Classified to the order Rickettsiales but no further.
+
+    Mitochondria descend from Rickettsiales, so host mitochondrial rRNA lands
+    in that order. SILVA usually names the family 'Mitochondria', which
+    is_host_contaminant() catches by name -- but not always: a human
+    mitochondrial 12S ASV in real V4V5 data was left at order level with no
+    family, slipped through the filter, and read as a Rickettsiales detection
+    in a sample whose patient was Rickettsia-PCR-positive. BLAST showed it was
+    human mtDNA.
+
+    Such an ASV is not dropped here, because a genuinely novel Rickettsiales
+    would look the same. It is counted and reported instead, so it gets
+    checked rather than believed.
+    """
+    ranks = list(lineage_full)
+    order = ranks[3] if len(ranks) > 3 else ""
+    family = ranks[4] if len(ranks) > 4 else ""
+    return order == "Rickettsiales" and not family
+
+
 def read_tsv(path):
     """-> (header list, list of row lists). Skips biom-style '# Constructed' lines."""
     with open(path, newline="") as fh:

@@ -39,7 +39,7 @@ import statistics
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
-from taxonomy import is_host_contaminant  # noqa: E402
+from taxonomy import is_host_contaminant, is_unresolved_rickettsiales  # noqa: E402
 
 TAX_RANKS = ["Kingdom", "Phylum", "Class", "Order", "Family", "Genus", "Species"]
 
@@ -153,6 +153,7 @@ def main():
                 genus_acc = {}   # (sample, lineage) -> count
                 n_contaminant_asv = 0
                 n_contaminant_reads = 0
+                mito_suspects = []
                 for row in rows:
                     asv = row[0]
                     lineage_full = tax.get(asv, [""] * len(TAX_RANKS))
@@ -160,6 +161,8 @@ def main():
                         n_contaminant_asv += 1
                         n_contaminant_reads += sum(_int(v) for v in row[1:])
                         continue
+                    if is_unresolved_rickettsiales(lineage_full):
+                        mito_suspects.append((asv, sum(_int(v) for v in row[1:])))
                     n_asv += 1
                     # genus-level lineage, truncated at the first unassigned rank
                     parts = []
@@ -182,6 +185,12 @@ def main():
                 if n_contaminant_asv:
                     print(f"  {region}: excluded {n_contaminant_asv} mitochondria/chloroplast "
                           f"ASV(s), {n_contaminant_reads} reads")
+                if mito_suspects:
+                    print(f"  {region}: KEPT {len(mito_suspects)} ASV(s) classified only to "
+                          f"the order Rickettsiales -- BLAST before reading as a pathogen, "
+                          f"host mitochondrial rRNA classifies there too:")
+                    for asv, reads in sorted(mito_suspects, key=lambda x: -x[1]):
+                        print(f"      {asv}  {reads} reads")
 
             qc_rows.append({
                 "region": region,
