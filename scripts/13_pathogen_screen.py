@@ -28,8 +28,14 @@ Evidence tiers, from the region count and the controls:
   strong      >=3 regions, no reads in any control
   moderate     2 regions, no reads in any control
   weak         1 region,  no reads in any control
-  in_control   found in a control at any level -- not interpretable as a
-               detection, whatever its read count in the samples
+  in_control   found in a control at >= --control-min-reads reads -- not
+               interpretable as a detection, whatever its count in the samples
+
+One control read is enough to flag a taxon by default. That is deliberately
+strict, and it is blunt: a genuine organism that bled into a blank is treated
+the same as a reagent contaminant. Re-run with --control-min-reads to see which
+calls depend on that choice; a detection that survives a higher threshold while
+its control count stays near zero is the more robust one.
 
 A tier is a statement about THIS dataset's internal consistency, not about
 clinical truth: "strong" means several independent amplicons agree and the
@@ -42,6 +48,7 @@ Pure standard library.
 Usage:
     python3 scripts/13_pathogen_screen.py
     python3 scripts/13_pathogen_screen.py --min-reads 20
+    python3 scripts/13_pathogen_screen.py --control-min-reads 20   # sensitivity check
     python3 scripts/13_pathogen_screen.py --targets Orientia Rickettsia Coxiella
     python3 scripts/13_pathogen_screen.py --targets-file my_targets.txt
 """
@@ -91,6 +98,9 @@ def main():
                     help="adds a run column when present [fastq_staged/run_map.tsv]")
     ap.add_argument("--min-reads", type=int, default=10,
                     help="reads needed in a region to count as a detection there [10]")
+    ap.add_argument("--control-min-reads", type=int, default=1,
+                    help="reads in a control needed to flag a taxon as "
+                         "contamination [1 -- any read at all]")
     ap.add_argument("--targets", nargs="+", default=None,
                     help="genus names to screen for [a built-in AFI/ARI list]")
     ap.add_argument("--targets-file", default=None,
@@ -114,7 +124,7 @@ def main():
 
     control_reads = control_totals(counts, controls)
     rows = build_rows(counts, region_totals, control_reads, run_of,
-                      targets, args.min_reads, args.all_taxa)
+                      targets, args.min_reads, args.all_taxa, args.control_min_reads)
 
     os.makedirs(args.outdir, exist_ok=True)
     screen_path = os.path.join(args.outdir, "pathogen_screen.tsv")
@@ -219,7 +229,8 @@ def matches_target(lineage, targets):
     return None
 
 
-def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads, all_taxa):
+def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
+               all_taxa, control_min_reads=1):
     control_set = {s for s in {k[0] for k in counts} if is_control(s)}
     per_sample = {}
     for (sample, region, lineage), n in counts.items():
@@ -240,7 +251,7 @@ def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
     for (sample, lineage), e in per_sample.items():
         c = control_reads.get(lineage, {"reads": 0, "controls": set()})
         n_regions = len(e["regions"])
-        if c["reads"] > 0:
+        if c["reads"] >= control_min_reads:
             tier = "in_control"
         elif n_regions >= 3:
             tier = "strong"
@@ -323,7 +334,8 @@ def report(rows, regions, controls, n_contam, args):
     print(f"regions:  {len(regions)} ({', '.join(regions)})")
     print(f"controls: {len(controls)}" + (f" ({', '.join(controls)})" if controls else ""))
     print(f"taxa found in a control: {n_contam} -- see contaminant_report.tsv")
-    print(f"detection threshold: >={args.min_reads} reads in a region\n")
+    print(f"detection threshold: >={args.min_reads} reads in a region")
+    print(f"control flag:       >={args.control_min_reads} read(s) in any control\n")
 
     by_tier = {}
     for r in rows:
