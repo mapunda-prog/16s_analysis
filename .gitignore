@@ -10,6 +10,8 @@ config/metadata.tsv
 results/
 results_by_region/
 organisms_by_sample/
+pathogen_screen/
+pathogen_screen_relaxed/
 alpha_beta_diversity/
 taxa_barplots/
 compiled/
