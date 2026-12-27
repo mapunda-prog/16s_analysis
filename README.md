@@ -24,6 +24,7 @@ scripts/09_merge_organisms_with_metadata.py  organisms_by_sample/ + config/metad
 scripts/10_samples_missing_results.py     metadata vs organisms_by_sample/  ->  console report
 scripts/11_export_by_rank.py           per-region dada2 ASV+tax tables (incl. ITS)  ->  organisms_by_sample/{phylum,family,genus,species}_level.tsv
 scripts/12_rarefaction_plots.py        per-region dada2 ASV+tax tables  ->  alpha_beta_diversity/rarefaction_curves/
+scripts/13_pathogen_screen.py          compiled/asv_long.tsv.gz  ->  pathogen_screen/  (cross-region evidence, control-flagged)
 ```
 
 **Phase 2 (three sequencing runs): follow [JOB_AID_PHASE2.md](JOB_AID_PHASE2.md).**
@@ -388,6 +389,34 @@ reads); no line is drawn if no sample clears that bar (as for ITS, which is
 also why step 5 skips ITS entirely -- these curves make that visually
 obvious). Writes `<REGION>_rarefaction.png` into
 `alpha_beta_diversity/rarefaction_curves/`.
+
+### 13. Targeted pathogen screen with cross-region evidence
+
+```bash
+python3 scripts/13_pathogen_screen.py
+```
+
+Pure standard library. For a run where reagent contamination dominates, the
+community-level outputs (steps 5-7) stop being interpretable, but a targeted
+search for named pathogens does not -- provided each detection is judged on
+evidence rather than read count. The panel amplifies 7 independent stretches of
+the same gene, so a real organism should be found by SEVERAL regions, while
+contamination and misclassification usually show up in one.
+
+Reads `compiled/asv_long.tsv.gz` and writes `pathogen_screen/`: one row per
+sample x target genus, with the number of regions that found it, reads per
+region, peak relative abundance, reads in the negative controls, and an
+evidence tier (`strong` >=3 regions and clean controls, `moderate` 2,
+`weak` 1, `in_control` found in a control at any level). A second file,
+`contaminant_report.tsv`, lists every genus seen in any control with its reach
+into the samples -- the contamination audit trail.
+
+A tier describes this dataset's internal consistency, not clinical truth:
+`strong` still needs a confirmatory assay, and absence here is not evidence of
+absence, since 16S is far less sensitive than a specific PCR.
+
+`--all-taxa` screens every genus rather than the built-in AFI/ARI target list;
+`--targets`/`--targets-file` replace that list.
 
 ---
 

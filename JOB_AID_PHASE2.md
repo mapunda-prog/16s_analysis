@@ -111,4 +111,18 @@ python3 scripts/05_diversity_analysis.py --group-by Pathogen run
 A clear `run` effect in `alpha_beta_diversity/beta_diversity_group_tests.tsv`
 means a batch effect: account for it before interpreting clinical differences.
 
+## 8. Pathogen screen (do this before trusting steps 05-07)
+
+```bash
+python3 scripts/13_pathogen_screen.py
+column -t -s$'\t' pathogen_screen/pathogen_screen.tsv | less -S
+head -20 pathogen_screen/contaminant_report.tsv
+```
+
+Detections are scored by how many of the 7 regions agree, and anything also
+present in a negative control is flagged rather than reported. Read
+`contaminant_report.tsv` first: if one genus dominates both the controls and
+the samples, the diversity outputs (steps 05-07) describe the reagents as much
+as the specimens, and the screen is the interpretable analysis.
+
 Steps 06 to 12 work as described in the README.
