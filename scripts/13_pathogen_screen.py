@@ -23,11 +23,18 @@ Reads compiled/asv_long.tsv.gz (step 04) and writes to --outdir:
                             audit trail, and the basis for the control flag
   (console)                 detections ranked by evidence
 
-Evidence tiers, from the region count and the controls:
+Evidence tiers, from the count of INDEPENDENT region groups and the controls:
 
-  strong      >=3 regions, no reads in any control
-  moderate     2 regions, no reads in any control
-  weak         1 region,  no reads in any control
+  strong      >=3 independent groups, no reads in any control
+  moderate     2 groups, no reads in any control
+  weak         1 group,  no reads in any control
+
+Regions are not automatically independent. In the Phase 2 data, the per-sample
+share of reads in V2V3 and V5V7 correlated at r=+0.96 across 48 samples, and
+V3V4 with V7V9 at +0.76: those pairs rise and fall together, so finding a taxon
+in both says little more than finding it in one. Pass --region-group to collapse
+such regions into a single vote. Check the correlation in your own data before
+choosing the groups -- the default is no grouping, every region its own vote.
   in_control   found in a control at >= --control-min-reads reads -- not
                interpretable as a detection, whatever its count in the samples
 
@@ -98,6 +105,10 @@ def main():
                     help="adds a run column when present [fastq_staged/run_map.tsv]")
     ap.add_argument("--min-reads", type=int, default=10,
                     help="reads needed in a region to count as a detection there [10]")
+    ap.add_argument("--region-group", action="append", default=[], metavar="A,B[,C]",
+                    help="regions that co-vary and should count as ONE vote, "
+                         "e.g. --region-group V2V3,V5V7 --region-group V3V4,V7V9 "
+                         "(repeatable; ungrouped regions each count as one)")
     ap.add_argument("--control-min-reads", type=int, default=1,
                     help="reads in a control needed to flag a taxon as "
                          "contamination [1 -- any read at all]")
@@ -113,6 +124,7 @@ def main():
     if not os.path.isfile(args.asv_long):
         sys.exit(f"not found: {args.asv_long}\nRun scripts/04_compile_results.py first.")
     targets = resolve_targets(args)
+    group_of = resolve_groups(args.region_group)
     run_of = read_run_map(args.run_map)
 
     counts, region_totals, regions, controls = read_asv_long(args.asv_long)
@@ -124,7 +136,8 @@ def main():
 
     control_reads = control_totals(counts, controls)
     rows = build_rows(counts, region_totals, control_reads, run_of,
-                      targets, args.min_reads, args.all_taxa, args.control_min_reads)
+                      targets, args.min_reads, args.all_taxa, args.control_min_reads,
+                      group_of)
 
     os.makedirs(args.outdir, exist_ok=True)
     screen_path = os.path.join(args.outdir, "pathogen_screen.tsv")
@@ -153,6 +166,21 @@ def resolve_targets(args):
             sys.exit(f"ERROR: no genus names in {args.targets_file}")
         return {n.lower() for n in names}
     return {n.lower() for n in (args.targets or DEFAULT_TARGETS + TARGET_FAMILIES)}
+
+
+def resolve_groups(specs):
+    """['V2V3,V5V7', ...] -> {region: group label}. A region named twice is an error."""
+    group_of = {}
+    for spec in specs:
+        members = [m.strip() for m in spec.split(",") if m.strip()]
+        if len(members) < 2:
+            sys.exit(f"--region-group needs at least two regions: {spec!r}")
+        label = "+".join(members)
+        for m in members:
+            if m in group_of:
+                sys.exit(f"--region-group: {m} appears in more than one group")
+            group_of[m] = label
+    return group_of
 
 
 def read_run_map(path):
@@ -230,7 +258,8 @@ def matches_target(lineage, targets):
 
 
 def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
-               all_taxa, control_min_reads=1):
+               all_taxa, control_min_reads=1, group_of=None):
+    group_of = group_of or {}
     control_set = {s for s in {k[0] for k in counts} if is_control(s)}
     per_sample = {}
     for (sample, region, lineage), n in counts.items():
@@ -251,11 +280,12 @@ def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
     for (sample, lineage), e in per_sample.items():
         c = control_reads.get(lineage, {"reads": 0, "controls": set()})
         n_regions = len(e["regions"])
+        n_groups = len({group_of.get(r, r) for r in e["regions"]})
         if c["reads"] >= control_min_reads:
             tier = "in_control"
-        elif n_regions >= 3:
+        elif n_groups >= 3:
             tier = "strong"
-        elif n_regions == 2:
+        elif n_groups == 2:
             tier = "moderate"
         else:
             tier = "weak"
@@ -265,6 +295,7 @@ def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
             "taxon": e["name"],
             "lineage": lineage,
             "n_regions": n_regions,
+            "n_independent_groups": n_groups,
             "regions": ",".join(sorted(e["regions"])),
             "reads_per_region": ",".join(f"{r}:{e['regions'][r]}"
                                          for r in sorted(e["regions"])),
@@ -274,7 +305,8 @@ def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
             "n_controls_with_taxon": len(c["controls"]),
             "evidence": tier,
         })
-    rows.sort(key=lambda r: (TIER_ORDER[r["evidence"]], -r["n_regions"],
+    rows.sort(key=lambda r: (TIER_ORDER[r["evidence"]], -r["n_independent_groups"],
+                             -r["n_regions"],
                              -r["total_reads"], r["sample_id"]))
     return rows
 
@@ -283,7 +315,8 @@ def build_rows(counts, region_totals, control_reads, run_of, targets, min_reads,
 # outputs
 # --------------------------------------------------------------------------- #
 
-SCREEN_COLUMNS = ["sample_id", "run", "taxon", "lineage", "n_regions", "regions",
+SCREEN_COLUMNS = ["sample_id", "run", "taxon", "lineage", "n_regions",
+                  "n_independent_groups", "regions",
                   "reads_per_region", "total_reads", "max_rel_abundance_pct",
                   "control_reads", "n_controls_with_taxon", "evidence"]
 
@@ -335,7 +368,9 @@ def report(rows, regions, controls, n_contam, args):
     print(f"controls: {len(controls)}" + (f" ({', '.join(controls)})" if controls else ""))
     print(f"taxa found in a control: {n_contam} -- see contaminant_report.tsv")
     print(f"detection threshold: >={args.min_reads} reads in a region")
-    print(f"control flag:       >={args.control_min_reads} read(s) in any control\n")
+    print(f"control flag:       >={args.control_min_reads} read(s) in any control")
+    print("region groups:      " + ("; ".join(args.region_group) if args.region_group
+                                    else "none -- every region counts as its own vote") + "\n")
 
     by_tier = {}
     for r in rows:
@@ -347,7 +382,8 @@ def report(rows, regions, controls, n_contam, args):
             print("    (found in a control -- not interpretable as a detection)")
         for r in hits[:20]:
             print(f"    {r['sample_id']:14} {r['taxon']:22} "
-                  f"{r['n_regions']} region(s)  {r['total_reads']:>8} reads  "
+                  f"{r['n_regions']} region(s)/{r['n_independent_groups']} group(s)  "
+                  f"{r['total_reads']:>8} reads  "
                   f"max {r['max_rel_abundance_pct']}%  "
                   f"[{r['reads_per_region']}]")
         if len(hits) > 20:
