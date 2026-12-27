@@ -118,7 +118,8 @@ rather than a pathogen -- BLAST the ASV before believing it.
 ## 8. Pathogen screen (do this before trusting steps 05-07)
 
 ```bash
-python3 scripts/13_pathogen_screen.py
+python3 scripts/13_pathogen_screen.py \
+    --region-group V2V3,V5V7 --region-group V3V4,V7V9
 column -t -s$'\t' pathogen_screen/pathogen_screen.tsv | less -S
 head -20 pathogen_screen/contaminant_report.tsv
 ```

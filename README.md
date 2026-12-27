@@ -415,8 +415,15 @@ contamination and misclassification usually show up in one.
 Reads `compiled/asv_long.tsv.gz` and writes `pathogen_screen/`: one row per
 sample x target genus, with the number of regions that found it, reads per
 region, peak relative abundance, reads in the negative controls, and an
-evidence tier (`strong` >=3 regions and clean controls, `moderate` 2,
-`weak` 1, `in_control` found in a control at any level). A second file,
+evidence tier. Tiers count INDEPENDENT region groups, not raw regions
+(`strong` >=3 groups with clean controls, `moderate` 2, `weak` 1,
+`in_control` found in a control). Regions are not automatically independent:
+in the Phase 2 data the per-sample read share of V2V3 and V5V7 correlated at
+r=+0.96 across 48 samples, and V3V4 with V7V9 at +0.76, so a taxon seen in
+both members of such a pair has one vote, not two. Pass
+`--region-group V2V3,V5V7 --region-group V3V4,V7V9` to apply that; check the
+correlation in your own data first, since the default treats every region as
+independent. A second file,
 `contaminant_report.tsv`, lists every genus seen in any control with its reach
 into the samples -- the contamination audit trail.
 
